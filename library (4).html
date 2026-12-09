@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Online Library Management System</title>
+<meta name="claude:search" content="A library management app for librarians. Browse and search the book catalog, add or edit books, register members, issue and return books with due dates, and see overdue fines. Looks like a clean library desk dashboard. Also called library catalog or book lending system.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500;600&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#eef1f4;--surface:#fff;--ink:#14213d;--muted:#5b6679;--line:#d5dbe3;--accent:#14213d;--accent-ink:#fff;--brass:#9a6b12;--ok:#1d6b4a;--bad:#b3261e;--okbg:#e2f3ea;--badbg:#fbe5e3;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1624;--surface:#182136;--ink:#e8edf6;--muted:#9aa6bb;--line:#2b3750;--accent:#e8edf6;--accent-ink:#0f1624;--brass:#e0b45a;--ok:#6fd3a4;--bad:#ff9189;--okbg:#17382b;--badbg:#42201e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1624;--surface:#182136;--ink:#e8edf6;--muted:#9aa6bb;--line:#2b3750;--accent:#e8edf6;--accent-ink:#0f1624;--brass:#e0b45a;--ok:#6fd3a4;--bad:#ff9189;--okbg:#17382b;--badbg:#42201e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:600;margin:0}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:24px;flex:1;min-width:200px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:none;color:var(--muted);padding:8px 14px;border-radius:6px;font:inherit;font-weight:500;cursor:pointer}
+nav button[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.stat b{display:block;font:600 30px Newsreader,Georgia,serif}
+.stat span{color:var(--muted);font-size:13px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.bar h2{flex:1;font-size:22px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:6px;font:inherit;font-weight:500;cursor:pointer}
+.btn.alt{background:none;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.del{color:var(--bad);border-color:var(--line);background:none}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;color:var(--muted);font-size:13px}
+tr:last-child td{border-bottom:0}
+td .t{font-weight:600}td .s{color:var(--muted);font-size:13px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.pill.gray{background:var(--bg);color:var(--muted)}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin-bottom:12px;font-size:22px}
+label{display:block;font-weight:500;margin-bottom:10px;font-size:14px}
+label input,label select{display:block;width:100%;margin-top:4px}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:9px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Online Library Management System</h1>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"><form method="dialog" id="frm"></form></dialog>
+<div id="toast" role="status"></div>
+<script>
+const KEY="lms-v1", LOAN_DAYS=14;
+const rate=()=>{const r=Number(S.fineRate);return isNaN(r)||r<0?2:r};
+const tier=()=>({d:Math.max(0,Number(S.fineAfter)||0),x:Math.max(0,Number(S.fineExtra)||0)});
+const day=86400000, today=()=>new Date(new Date().toDateString()).getTime();
+const iso=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const seed=()=>({seq:20,
+ books:[
+  {id:1,title:"The Guide",author:"R. K. Narayan",category:"Fiction",isbn:"9780143039648",copies:3},
+  {id:2,title:"Wings of Fire",author:"A. P. J. Abdul Kalam",category:"Biography",isbn:"9788173711466",copies:2},
+  {id:3,title:"Introduction to Algorithms",author:"Cormen et al.",category:"Computer Science",isbn:"9780262046305",copies:2},
+  {id:4,title:"Clean Code",author:"Robert C. Martin",category:"Computer Science",isbn:"9780132350884",copies:1},
+  {id:5,title:"A Brief History of Time",author:"Stephen Hawking",category:"Science",isbn:"9780553380163",copies:2},
+  {id:6,title:"Ponniyin Selvan",author:"Kalki Krishnamurthy",category:"History",isbn:"9788184934601",copies:2}],
+ members:[
+  {id:1,name:"Priya Raman",email:"priya@example.com"},
+  {id:2,name:"Arun Kumar",email:"arun@example.com"}],
+ loans:[
+  {id:1,bookId:3,memberId:1,issued:today()-20*day,due:today()-6*day,returned:null},
+  {id:2,bookId:1,memberId:2,issued:today()-3*day,due:today()+11*day,returned:null}]});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.books)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let view="dash",q="",cat="";
+const book=id=>S.books.find(b=>b.id===id), mem=id=>S.members.find(m=>m.id===id);
+const out=b=>S.loans.filter(l=>l.bookId===b&&!l.returned).length;
+const avail=b=>b.copies-out(b.id);
+const fine=l=>{const end=l.returned||today();const n=Math.max(0,Math.round((end-l.due)/day));const t=tier();if(!t.d||!t.x)return n*rate();return Math.min(n,t.d)*rate()+Math.max(0,n-t.d)*(rate()+t.x)};
+const late=l=>!l.returned&&l.due<today();
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2200)}
+function nav(){document.getElementById("nav").innerHTML=[["dash","Dashboard"],["books","Catalog"],["members","Members"],["loans","Loans"]].map(([k,n])=>`<button data-v="${k}" aria-current="${view===k}">${n}</button>`).join("")}
+function render(){nav();const m=document.getElementById("main");m.innerHTML=({dash,books,members,loans})[view]()}
+function dash(){
+ const active=S.loans.filter(l=>!l.returned), od=active.filter(late);
+ const owed=S.loans.reduce((a,l)=>a+fine(l),0);
+ return `<div class="stats">
+ <div class="stat"><b>${S.books.reduce((a,b)=>a+b.copies,0)}</b><span>Copies in library</span></div>
+ <div class="stat"><b>${active.length}</b><span>Books on loan</span></div>
+ <div class="stat"><b>${od.length}</b><span>Overdue</span></div>
+ <div class="stat"><b>₹${owed}</b><span>Fines accrued</span></div>
+ <div class="stat"><b>${S.members.length}</b><span>Members</span></div></div>
+ <div class="bar"><h2>Fine settings</h2></div>
+ <div class="bar" style="align-items:flex-end">
+  <label style="margin:0">Fine per day (₹)<span style="display:flex;gap:4px;margin-top:4px"><button class="btn alt sm" data-a="fineStep" data-id="-1" aria-label="Decrease fine">−</button><input id="fr" type="number" min="0" step="0.5" value="${rate()}" style="width:90px;margin:0"><button class="btn alt sm" data-a="fineStep" data-id="1" aria-label="Increase fine">+</button></span></label>
+  <label style="margin:0">Increase after (days late)<input id="fd" type="number" min="0" value="${tier().d}" style="width:130px"></label>
+  <label style="margin:0">Extra per day then (₹)<input id="fx" type="number" min="0" step="0.5" value="${tier().x}" style="width:130px"></label>
+  <button class="btn" data-a="fine">Save fine</button></div>
+ <p style="color:var(--muted);margin:0 0 20px">Set days or extra to 0 to keep one flat daily fine.</p>
+ <div class="bar"><h2>Overdue books</h2></div>`+loanTable(od,"No overdue books right now.")}
+function books(){
+ const cats=[...new Set(S.books.map(b=>b.category))].sort();
+ const r=S.books.filter(b=>(!cat||b.category===cat)&&(b.title+b.author+b.isbn).toLowerCase().includes(q.toLowerCase()));
+ return `<div class="bar"><h2>Catalog</h2>
+ <input id="q" type="search" placeholder="Search title, author or ISBN" value="${esc(q)}" aria-label="Search books">
+ <select id="cat" aria-label="Category"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?"selected":""}>${esc(c)}</option>`).join("")}</select>
+ <button class="btn" data-a="addBook">Add book</button></div>
+ <div class="wrap"><table><tr><th>Book</th><th>Category</th><th>ISBN</th><th>Availability</th><th></th></tr>
+ ${r.map(b=>{const a=avail(b);return `<tr><td><div class="t">${esc(b.title)}</div><div class="s">${esc(b.author)}</div></td><td>${esc(b.category)}</td><td>${esc(b.isbn)}</td>
+ <td><span class="pill ${a?"":"bad"}">${a?a+" of "+b.copies+" available":"All on loan"}</span></td>
+ <td><div class="acts"><button class="btn sm" data-a="issue" data-id="${b.id}" ${a?"":"disabled"}>Issue</button><button class="btn sm alt" data-a="editBook" data-id="${b.id}">Edit</button><button class="btn sm del" data-a="delBook" data-id="${b.id}">Delete</button></div></td></tr>`}).join("")}
+ </table>${r.length?"":'<div class="empty">No books match. Clear the search or add a new book.</div>'}</div>`}
+function members(){
+ return `<div class="bar"><h2>Members</h2><button class="btn" data-a="addMem">Add member</button></div>
+ <div class="wrap"><table><tr><th>Name</th><th>Email</th><th>Books out</th><th></th></tr>
+ ${S.members.map(m=>{const n=S.loans.filter(l=>l.memberId===m.id&&!l.returned).length;return `<tr><td class="t">${esc(m.name)}</td><td>${esc(m.email)}</td><td>${n}</td>
+ <td><div class="acts"><button class="btn sm alt" data-a="editMem" data-id="${m.id}">Edit</button><button class="btn sm del" data-a="delMem" data-id="${m.id}">Delete</button></div></td></tr>`}).join("")}
+ </table>${S.members.length?"":'<div class="empty">No members yet. Add the first member to start issuing books.</div>'}</div>`}
+function loanTable(L,msg){
+ if(!L.length)return `<div class="wrap"><div class="empty">${msg}</div></div>`;
+ return `<div class="wrap"><table><tr><th>Book</th><th>Member</th><th>Issued</th><th>Due</th><th>Status</th><th></th></tr>
+ ${L.map(l=>{const b=book(l.bookId),m=mem(l.memberId),f=fine(l);
+ const st=l.returned?`<span class="pill gray">Returned ${iso(l.returned)}${f?" · fine ₹"+f:""}</span>`:late(l)?`<span class="pill bad">Overdue · fine ₹${f}</span>`:`<span class="pill">On loan</span>`;
+ return `<tr><td class="t">${b?esc(b.title):"Deleted book"}</td><td>${m?esc(m.name):"Deleted member"}</td><td>${iso(l.issued)}</td><td>${iso(l.due)}</td><td>${st}</td>
+ <td><div class="acts">${l.returned?"":`<button class="btn sm" data-a="ret" data-id="${l.id}">Return</button>`}</div></td></tr>`}).join("")}</table></div>`}
+function loans(){
+ const L=[...S.loans].sort((a,b)=>(!!a.returned-!!b.returned)||a.due-b.due);
+ return `<div class="bar"><h2>Loans</h2><button class="btn" data-a="issue">Issue a book</button></div>`+loanTable(L,"No loans yet. Issue a book from here or from the catalog.")}
+function form(title,html,onSave){
+ const f=document.getElementById("frm");
+ f.innerHTML=`<h2>${title}</h2>${html}<div class="foot"><button class="btn alt" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Save</button></div>`;
+ f.onsubmit=e=>{if(e.submitter&&e.submitter.value==="ok"){const d=Object.fromEntries(new FormData(f));if(onSave(d)===false){e.preventDefault();return}save();render()}};
+ document.getElementById("dlg").showModal();
+}
+const fld=(n,l,v="",t="text")=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" required></label>`;
+const act={
+ fineStep(d){const i=document.getElementById("fr");i.value=Math.max(0,(parseFloat(i.value)||0)+d*0.5)},
+ fine(){const n=parseFloat(document.getElementById("fr").value),d=parseInt(document.getElementById("fd").value)||0,x=parseFloat(document.getElementById("fx").value)||0;if(isNaN(n)||n<0||d<0||x<0)return toast("Enter amounts of 0 or more");S.fineRate=n;S.fineAfter=d;S.fineExtra=x;save();render();toast("Fine saved: ₹"+n+" per day"+(d&&x?", +₹"+x+" after "+d+" days":""))},
+ addBook(){form("Add book",fld("title","Title")+fld("author","Author")+fld("category","Category")+fld("isbn","ISBN")+fld("copies","Copies","1","number"),d=>{S.books.push({id:++S.seq,title:d.title,author:d.author,category:d.category,isbn:d.isbn,copies:Math.max(1,+d.copies||1)});toast("Book added")})},
+ editBook(id){const b=book(id);form("Edit book",fld("title","Title",b.title)+fld("author","Author",b.author)+fld("category","Category",b.category)+fld("isbn","ISBN",b.isbn)+fld("copies","Copies",b.copies,"number"),d=>{Object.assign(b,{title:d.title,author:d.author,category:d.category,isbn:d.isbn,copies:Math.max(out(b.id),+d.copies||1)});toast("Book saved")})},
+ delBook(id){if(out(id))return toast("Return all copies before deleting this book");S.books=S.books.filter(b=>b.id!==id);save();render();toast("Book deleted")},
+ addMem(){form("Add member",fld("name","Full name")+fld("email","Email","","email"),d=>{S.members.push({id:++S.seq,name:d.name,email:d.email});toast("Member added")})},
+ editMem(id){const m=mem(id);form("Edit member",fld("name","Full name",m.name)+fld("email","Email",m.email,"email"),d=>{Object.assign(m,d);toast("Member saved")})},
+ delMem(id){if(S.loans.some(l=>l.memberId===id&&!l.returned))return toast("Member still has books out");S.members=S.members.filter(m=>m.id!==id);save();render();toast("Member deleted")},
+ issue(id){
+  const bs=S.books.filter(b=>avail(b)>0);
+  if(!bs.length)return toast("No copies available to issue");
+  if(!S.members.length)return toast("Add a member first");
+  form("Issue a book",`<label>Book<select name="b">${bs.map(b=>`<option value="${b.id}" ${b.id===id?"selected":""}>${esc(b.title)}</option>`).join("")}</select></label>
+  <label>Member<select name="m">${S.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label>
+  <label>Due date<input name="due" type="date" value="${iso(today()+LOAN_DAYS*day)}" min="${iso(today())}" required></label>
+  <p style="color:var(--muted);margin:0">Default loan period is ${LOAN_DAYS} days. Change the due date to set a different period. Late fine is ₹${rate()} per day${tier().d&&tier().x?`, rising to ₹${rate()+tier().x} per day after ${tier().d} days late`:""}.</p>`,
+  d=>{const due=new Date(d.due+"T00:00:00").getTime();if(isNaN(due)||due<today()){toast("Choose a due date from today onwards");return false}
+  S.loans.push({id:++S.seq,bookId:+d.b,memberId:+d.m,issued:today(),due:due,returned:null});toast("Book issued")})},
+ ret(id){const l=S.loans.find(x=>x.id===id);l.returned=today();save();render();const f=fine(l);toast(f?"Returned. Fine due: ₹"+f:"Book returned")}
+};
+document.addEventListener("click",e=>{
+ const n=e.target.closest("[data-v]");if(n){view=n.dataset.v;render();return}
+ const a=e.target.closest("[data-a]");if(a&&!a.disabled)act[a.dataset.a](a.dataset.id?+a.dataset.id:undefined)});
+document.addEventListener("input",e=>{
+ if(e.target.id==="q"){q=e.target.value;const p=e.target.selectionStart;render();const i=document.getElementById("q");i.focus();i.setSelectionRange(p,p)}
+ if(e.target.id==="cat"){cat=e.target.value;render()}});
+save();render();
+</script>
+</body>
+</html>
